@@ -11,14 +11,14 @@ csrf_verify();
 
 $shift = get_open_shift_for_user($user['id']);
 if (!$shift) {
-    flash_set('warning', 'Bạn cần mở ca trước khi lập hóa đơn.');
+    flash_set('warning', t('pos.err_need_shift'));
     redirect('/shifts/open.php');
 }
 
 $itemsJson = $_POST['cart_json'] ?? '[]';
 $items = json_decode($itemsJson, true);
 if (!is_array($items) || count($items) === 0) {
-    flash_set('danger', 'Giỏ hàng trống, không thể thanh toán.');
+    flash_set('danger', t('pos.err_empty_cart'));
     redirect('/pos/index.php');
 }
 
@@ -49,10 +49,10 @@ try {
         $lockStmt->execute([$pid]);
         $product = $lockStmt->fetch();
         if (!$product) {
-            throw new RuntimeException('Sản phẩm ID ' . $pid . ' không tồn tại hoặc đã ngừng bán.');
+            throw new RuntimeException(t('pos.err_product_missing', ['id' => $pid]));
         }
         if ((int)$product['stock_qty'] < $qty) {
-            throw new RuntimeException('Sản phẩm "' . $product['name'] . '" chỉ còn ' . $product['stock_qty'] . ' trong kho.');
+            throw new RuntimeException(t('pos.err_insufficient_stock', ['name' => $product['name'], 'stock' => $product['stock_qty']]));
         }
 
         $unitPrice = (float)$product['selling_price'];
@@ -75,7 +75,7 @@ try {
     }
 
     if (empty($resolvedItems)) {
-        throw new RuntimeException('Không có sản phẩm hợp lệ trong giỏ hàng.');
+        throw new RuntimeException(t('pos.err_no_valid_items'));
     }
 
     $discount = min($discount, $totalAmount);
@@ -150,6 +150,6 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    flash_set('danger', 'Thanh toán thất bại: ' . $e->getMessage());
+    flash_set('danger', t('pos.err_checkout_failed', ['msg' => $e->getMessage()]));
     redirect('/pos/index.php');
 }

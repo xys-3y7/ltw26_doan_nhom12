@@ -6,7 +6,6 @@ $user = require_login();
 
 $pdo = db();
 
-// Thống kê hôm nay
 $todayStmt = $pdo->query(
     'SELECT
         COUNT(*) AS invoice_count,
@@ -18,7 +17,6 @@ $todayStmt = $pdo->query(
 $today = $todayStmt->fetch();
 $todayGrossProfit = (float)$today['revenue'] - (float)$today['cost'];
 
-// Các quầy đang mở ca
 $openShifts = $pdo->query(
     'SELECT s.*, c.code AS counter_code, c.name AS counter_name, u.full_name AS cashier_name,
             COALESCE((SELECT SUM(i.final_amount) FROM invoices i WHERE i.shift_id = s.id), 0) AS shift_revenue
@@ -29,7 +27,6 @@ $openShifts = $pdo->query(
      ORDER BY s.opened_at DESC'
 )->fetchAll();
 
-// Sản phẩm sắp hết hàng
 $lowStock = $pdo->query(
     'SELECT id, sku, barcode, name, unit, stock_qty, min_stock
      FROM products
@@ -38,7 +35,6 @@ $lowStock = $pdo->query(
      LIMIT 10'
 )->fetchAll();
 
-// Hóa đơn gần nhất
 $recentInvoices = $pdo->query(
     'SELECT i.*, c.code AS counter_code, u.full_name AS cashier_name
      FROM invoices i
@@ -48,24 +44,24 @@ $recentInvoices = $pdo->query(
      LIMIT 8'
 )->fetchAll();
 
-$pageTitle = 'Tổng quan';
+$pageTitle = t('dash.title');
 require_once __DIR__ . '/includes/header.php';
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-        <h4 class="fw-bold mb-0">Bảng điều khiển</h4>
-        <small class="text-muted">Xin chào, <?= e($user['full_name']) ?> — <?= date('d/m/Y') ?></small>
+        <h4 class="fw-bold mb-0"><?= te('dash.heading') ?></h4>
+        <small class="text-muted"><?= te('dash.greeting', ['name' => $user['full_name'], 'date' => date('d/m/Y')]) ?></small>
     </div>
     <div class="d-flex gap-2">
         <?php if (has_role(['admin', 'cashier'])): ?>
             <a href="/pos/index.php" class="btn btn-primary">
-                <i class="bi bi-upc-scan"></i> Vào màn hình Bán hàng
+                <i class="bi bi-upc-scan"></i> <?= te('dash.btn_pos') ?>
             </a>
         <?php endif; ?>
         <?php if (has_role(['admin', 'warehouse'])): ?>
             <a href="/warehouse/import.php" class="btn btn-outline-success">
-                <i class="bi bi-box-arrow-in-down"></i> Nhập kho
+                <i class="bi bi-box-arrow-in-down"></i> <?= te('dash.btn_import') ?>
             </a>
         <?php endif; ?>
     </div>
@@ -76,9 +72,9 @@ require_once __DIR__ . '/includes/header.php';
         <div class="card card-stat bg-white p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="text-muted small fw-medium">Doanh thu hôm nay</div>
+                    <div class="text-muted small fw-medium"><?= te('dash.today_revenue') ?></div>
                     <div class="fs-4 fw-bold text-primary num-tabular mt-1"><?= format_vnd($today['revenue']) ?></div>
-                    <div class="small text-muted mt-1"><?= (int)$today['invoice_count'] ?> hóa đơn</div>
+                    <div class="small text-muted mt-1"><?= te('dash.invoices_count', ['count' => (int)$today['invoice_count']]) ?></div>
                 </div>
                 <span class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-cash-stack"></i></span>
             </div>
@@ -88,9 +84,9 @@ require_once __DIR__ . '/includes/header.php';
         <div class="card card-stat bg-white p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="text-muted small fw-medium">Giá vốn hôm nay</div>
+                    <div class="text-muted small fw-medium"><?= te('dash.today_cost') ?></div>
                     <div class="fs-4 fw-bold text-secondary num-tabular mt-1"><?= format_vnd($today['cost']) ?></div>
-                    <div class="small text-muted mt-1">Theo giá vốn bình quân</div>
+                    <div class="small text-muted mt-1"><?= te('dash.avg_cost_note') ?></div>
                 </div>
                 <span class="stat-icon bg-secondary-subtle text-secondary"><i class="bi bi-box-seam"></i></span>
             </div>
@@ -100,10 +96,10 @@ require_once __DIR__ . '/includes/header.php';
         <div class="card card-stat bg-white p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="text-muted small fw-medium">Lãi gộp hôm nay</div>
+                    <div class="text-muted small fw-medium"><?= te('dash.today_profit') ?></div>
                     <div class="fs-4 fw-bold text-success num-tabular mt-1"><?= format_vnd($todayGrossProfit) ?></div>
                     <div class="small text-muted mt-1">
-                        Biên lãi: <?= (float)$today['revenue'] > 0 ? number_format(($todayGrossProfit / (float)$today['revenue']) * 100, 1) : '0.0' ?>%
+                        <?= te('dash.margin', ['pct' => (float)$today['revenue'] > 0 ? number_format(($todayGrossProfit / (float)$today['revenue']) * 100, 1) : '0.0']) ?>
                     </div>
                 </div>
                 <span class="stat-icon bg-success-subtle text-success"><i class="bi bi-graph-up-arrow"></i></span>
@@ -114,9 +110,9 @@ require_once __DIR__ . '/includes/header.php';
         <div class="card card-stat bg-white p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="text-muted small fw-medium">Quầy đang mở ca</div>
-                    <div class="fs-4 fw-bold text-info num-tabular mt-1"><?= count($openShifts) ?> quầy</div>
-                    <div class="small text-muted mt-1">Hoạt động song song</div>
+                    <div class="text-muted small fw-medium"><?= te('dash.open_counters') ?></div>
+                    <div class="fs-4 fw-bold text-info num-tabular mt-1"><?= te('dash.counters_unit', ['count' => count($openShifts)]) ?></div>
+                    <div class="small text-muted mt-1"><?= te('dash.parallel_note') ?></div>
                 </div>
                 <span class="stat-icon bg-info-subtle text-info"><i class="bi bi-display"></i></span>
             </div>
@@ -128,9 +124,9 @@ require_once __DIR__ . '/includes/header.php';
     <div class="col-lg-6">
         <div class="card card-stat bg-white h-100">
             <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-display text-primary"></i> Quầy đang mở ca</span>
+                <span><i class="bi bi-display text-primary"></i> <?= te('dash.open_counters') ?></span>
                 <?php if (has_role(['admin', 'cashier'])): ?>
-                    <a href="/shifts/index.php" class="btn btn-sm btn-outline-primary">Quản lý ca</a>
+                    <a href="/shifts/index.php" class="btn btn-sm btn-outline-primary"><?= te('dash.manage_shifts') ?></a>
                 <?php endif; ?>
             </div>
             <div class="card-body p-0">
@@ -138,15 +134,15 @@ require_once __DIR__ . '/includes/header.php';
                     <table class="table table-hover mb-0 small">
                         <thead class="table-light">
                             <tr>
-                                <th>Quầy</th>
-                                <th>Thu ngân</th>
-                                <th>Mở lúc</th>
-                                <th class="text-end">Doanh thu ca</th>
+                                <th><?= te('dash.col_counter') ?></th>
+                                <th><?= te('dash.col_cashier') ?></th>
+                                <th><?= te('dash.col_opened_at') ?></th>
+                                <th class="text-end"><?= te('dash.col_shift_revenue') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                         <?php if (!$openShifts): ?>
-                            <tr><td colspan="4" class="text-center text-muted py-3">Hiện chưa có quầy nào mở ca.</td></tr>
+                            <tr><td colspan="4" class="text-center text-muted py-3"><?= te('dash.no_open_shifts') ?></td></tr>
                         <?php else: ?>
                             <?php foreach ($openShifts as $s): ?>
                             <tr>
@@ -167,9 +163,9 @@ require_once __DIR__ . '/includes/header.php';
     <div class="col-lg-6">
         <div class="card card-stat bg-white h-100">
             <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-exclamation-triangle text-warning"></i> Cảnh báo tồn kho thấp</span>
+                <span><i class="bi bi-exclamation-triangle text-warning"></i> <?= te('dash.low_stock_title') ?></span>
                 <?php if (has_role(['admin', 'warehouse'])): ?>
-                    <a href="/warehouse/import.php" class="btn btn-sm btn-outline-success">Nhập thêm</a>
+                    <a href="/warehouse/import.php" class="btn btn-sm btn-outline-success"><?= te('dash.import_more') ?></a>
                 <?php endif; ?>
             </div>
             <div class="card-body p-0">
@@ -177,15 +173,15 @@ require_once __DIR__ . '/includes/header.php';
                     <table class="table table-hover mb-0 small">
                         <thead class="table-light">
                             <tr>
-                                <th>Mã</th>
-                                <th>Sản phẩm</th>
-                                <th class="text-end">Tồn hiện tại</th>
-                                <th class="text-end">Tối thiểu</th>
+                                <th><?= te('dash.col_code') ?></th>
+                                <th><?= te('dash.col_product') ?></th>
+                                <th class="text-end"><?= te('dash.col_current_stock') ?></th>
+                                <th class="text-end"><?= te('dash.col_min_stock') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                         <?php if (!$lowStock): ?>
-                            <tr><td colspan="4" class="text-center text-muted py-3">Tồn kho ổn định.</td></tr>
+                            <tr><td colspan="4" class="text-center text-muted py-3"><?= te('dash.stock_ok') ?></td></tr>
                         <?php else: ?>
                             <?php foreach ($lowStock as $p): ?>
                             <tr>
@@ -206,25 +202,25 @@ require_once __DIR__ . '/includes/header.php';
     <div class="col-12">
         <div class="card card-stat bg-white">
             <div class="card-header bg-white fw-bold">
-                <i class="bi bi-receipt text-primary"></i> Hóa đơn gần đây
+                <i class="bi bi-receipt text-primary"></i> <?= te('dash.recent_invoices') ?>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover mb-0 small">
                         <thead class="table-light">
                             <tr>
-                                <th>Mã HĐ</th>
-                                <th>Quầy</th>
-                                <th>Thu ngân</th>
-                                <th>Thanh toán</th>
-                                <th class="text-end">Tổng tiền</th>
-                                <th>Thời gian</th>
-                                <th class="text-end">Phiếu</th>
+                                <th><?= te('dash.col_invoice_code') ?></th>
+                                <th><?= te('dash.col_counter') ?></th>
+                                <th><?= te('dash.col_cashier') ?></th>
+                                <th><?= te('dash.col_payment') ?></th>
+                                <th class="text-end"><?= te('common.total') ?></th>
+                                <th><?= te('common.time') ?></th>
+                                <th class="text-end"><?= te('dash.col_receipt') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                         <?php if (!$recentInvoices): ?>
-                            <tr><td colspan="7" class="text-center text-muted py-3">Chưa có hóa đơn nào.</td></tr>
+                            <tr><td colspan="7" class="text-center text-muted py-3"><?= te('dash.no_invoices') ?></td></tr>
                         <?php else: ?>
                             <?php foreach ($recentInvoices as $inv): ?>
                             <tr>
@@ -236,7 +232,7 @@ require_once __DIR__ . '/includes/header.php';
                                 <td><?= date('H:i d/m/Y', strtotime($inv['created_at'])) ?></td>
                                 <td class="text-end">
                                     <a href="/pos/receipt.php?id=<?= (int)$inv['id'] ?>" class="btn btn-sm btn-outline-secondary">
-                                        <i class="bi bi-printer"></i> In
+                                        <i class="bi bi-printer"></i> <?= te('common.print') ?>
                                     </a>
                                 </td>
                             </tr>

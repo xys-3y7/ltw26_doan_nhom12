@@ -18,16 +18,15 @@ $stmt->execute([$shiftId]);
 $shift = $stmt->fetch();
 
 if (!$shift) {
-    flash_set('danger', 'Không tìm thấy ca làm việc.');
+    flash_set('danger', t('shift_close.not_found'));
     redirect('/shifts/index.php');
 }
 
 if ($user['role'] !== 'admin' && (int)$shift['cashier_id'] !== $user['id']) {
     http_response_code(403);
-    die('Bạn không có quyền xem hoặc chốt ca của thu ngân khác.');
+    die(t('shift_close.forbidden'));
 }
 
-// Tổng hợp doanh thu trong ca theo phương thức thanh toán
 $sumStmt = $pdo->prepare(
     'SELECT
         COUNT(*) AS invoice_count,
@@ -64,11 +63,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $shift['status'] === 'open') {
     );
     $upd->execute([$expectedCash, $actualCash, $diff, $note, $shiftId]);
 
-    flash_set('success', 'Đã chốt ca và lưu kết quả đối soát tiền.');
+    flash_set('success', t('shift_close.success'));
     redirect('/shifts/close.php?id=' . $shiftId);
 }
 
-$pageTitle = 'Chốt ca & Đối soát tiền';
+$pageTitle = t('shift_close.title');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -78,96 +77,101 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <span class="fw-bold fs-5">
                     <i class="bi bi-calculator text-primary"></i>
-                    <?= $shift['status'] === 'open' ? 'Chốt ca & Đối soát tiền' : 'Chi tiết ca đã chốt' ?>
+                    <?= $shift['status'] === 'open' ? te('shift_close.heading_open') : te('shift_close.heading_closed') ?>
                     — <?= e($shift['counter_code']) ?>
                 </span>
                 <span class="badge <?= $shift['status'] === 'open' ? 'bg-success' : 'bg-secondary' ?>">
-                    <?= $shift['status'] === 'open' ? 'Đang mở' : 'Đã chốt' ?>
+                    <?= $shift['status'] === 'open' ? te('shifts.status_open') : te('shifts.status_closed') ?>
                 </span>
             </div>
             <div class="card-body">
                 <div class="row g-3 mb-4 small">
                     <div class="col-md-4">
-                        <div class="text-muted">Quầy bán</div>
+                        <div class="text-muted"><?= te('shift_close.counter') ?></div>
                         <div class="fw-semibold"><?= e($shift['counter_name']) ?></div>
                     </div>
                     <div class="col-md-4">
-                        <div class="text-muted">Thu ngân</div>
+                        <div class="text-muted"><?= te('dash.col_cashier') ?></div>
                         <div class="fw-semibold"><?= e($shift['cashier_name']) ?></div>
                     </div>
                     <div class="col-md-4">
-                        <div class="text-muted">Thời gian mở ca</div>
+                        <div class="text-muted"><?= te('shift_close.opened_at') ?></div>
                         <div class="fw-semibold"><?= date('H:i d/m/Y', strtotime($shift['opened_at'])) ?></div>
                     </div>
                 </div>
 
-                <h6 class="fw-bold mb-2">Tổng hợp doanh thu trong ca (<?= (int)$summary['invoice_count'] ?> hóa đơn)</h6>
+                <h6 class="fw-bold mb-2"><?= te('shift_close.summary_title', ['count' => (int)$summary['invoice_count']]) ?></h6>
                 <table class="table table-bordered table-sm mb-4">
                     <tbody>
                         <tr>
-                            <td>Tiền mặt đầu ca</td>
+                            <td><?= te('shift_close.opening_cash') ?></td>
                             <td class="text-end fw-semibold"><?= format_vnd($shift['opening_cash']) ?></td>
                         </tr>
                         <tr>
-                            <td>Doanh thu Tiền mặt</td>
+                            <td><?= te('shift_close.cash_sales') ?></td>
                             <td class="text-end text-primary fw-semibold"><?= format_vnd($summary['cash_sales']) ?></td>
                         </tr>
                         <tr>
-                            <td>Doanh thu Chuyển khoản</td>
+                            <td><?= te('shift_close.transfer_sales') ?></td>
                             <td class="text-end"><?= format_vnd($summary['transfer_sales']) ?></td>
                         </tr>
                         <tr>
-                            <td>Doanh thu Thẻ / QR</td>
+                            <td><?= te('shift_close.card_sales') ?></td>
                             <td class="text-end"><?= format_vnd($summary['card_sales']) ?></td>
                         </tr>
                         <tr class="table-light">
-                            <td class="fw-bold">Tổng doanh thu ca</td>
+                            <td class="fw-bold"><?= te('shift_close.total_revenue') ?></td>
                             <td class="text-end fw-bold"><?= format_vnd($summary['total_revenue']) ?></td>
                         </tr>
                         <tr>
-                            <td>Lãi gộp ước tính trong ca</td>
+                            <td><?= te('shift_close.est_profit') ?></td>
                             <td class="text-end text-success fw-semibold"><?= format_vnd($grossProfit) ?></td>
                         </tr>
                         <tr class="table-warning">
-                            <td class="fw-bold">Tiền mặt lý thuyết phải có trong két (Đầu ca + Bán tiền mặt)</td>
+                            <td class="fw-bold"><?= te('shift_close.expected_cash_row') ?></td>
                             <td class="text-end fw-bold fs-6"><?= format_vnd($expectedCash) ?></td>
                         </tr>
                     </tbody>
                 </table>
 
                 <?php if ($shift['status'] === 'open'): ?>
-                    <form method="post" onsubmit="return confirm('Xác nhận chốt ca làm việc này?');">
+                    <form method="post" onsubmit="return confirm(<?= json_encode(t('shift_close.confirm_close')) ?>);">
                         <?= csrf_field() ?>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Tiền mặt thực kiểm trong két (VNĐ) <span class="text-danger">*</span></label>
+                            <label class="form-label fw-semibold"><?= te('shift_close.actual_cash_label') ?> <span class="text-danger">*</span></label>
                             <input type="number" name="actual_cash" id="actualCashInput" class="form-control form-control-lg"
                                    min="0" step="1000" value="<?= (int)$expectedCash ?>" required>
                             <div class="mt-2 small" id="diffPreview"></div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Ghi chú đối soát (nếu có chênh lệch)</label>
-                            <textarea name="note" class="form-control" rows="2" placeholder="Ví dụ: Đủ tiền, hoặc lý do thừa/thiếu..."></textarea>
+                            <label class="form-label fw-semibold"><?= te('shift_close.note_label') ?></label>
+                            <textarea name="note" class="form-control" rows="2" placeholder="<?= te('shift_close.note_placeholder') ?>"></textarea>
                         </div>
                         <div class="d-flex justify-content-between">
-                            <a href="/shifts/index.php" class="btn btn-outline-secondary">Quay lại</a>
+                            <a href="/shifts/index.php" class="btn btn-outline-secondary"><?= te('common.back') ?></a>
                             <button type="submit" class="btn btn-warning px-4 fw-semibold">
-                                <i class="bi bi-lock-fill"></i> Xác nhận chốt ca
+                                <i class="bi bi-lock-fill"></i> <?= te('shift_close.submit') ?>
                             </button>
                         </div>
                     </form>
                     <script>
                         const expected = <?= json_encode($expectedCash) ?>;
+                        const SHIFT_I18N = <?= json_encode([
+                            'match' => t('shift_close.js_match'),
+                            'over' => t('shift_close.js_over'),
+                            'short' => t('shift_close.js_short'),
+                        ], JSON_UNESCAPED_UNICODE) ?>;
                         const input = document.getElementById('actualCashInput');
                         const preview = document.getElementById('diffPreview');
                         function updateDiff() {
                             const actual = parseFloat(input.value || 0);
                             const diff = actual - expected;
                             if (Math.abs(diff) < 1) {
-                                preview.innerHTML = '<span class="badge bg-success">Khớp tiền (Chênh lệch: 0 đ)</span>';
+                                preview.innerHTML = `<span class="badge bg-success">${SHIFT_I18N.match}</span>`;
                             } else if (diff > 0) {
-                                preview.innerHTML = '<span class="badge bg-info text-dark">Thừa: +' + diff.toLocaleString('vi-VN') + ' đ</span>';
+                                preview.innerHTML = `<span class="badge bg-info text-dark">${SHIFT_I18N.over}${diff.toLocaleString('vi-VN')} đ</span>`;
                             } else {
-                                preview.innerHTML = '<span class="badge bg-danger">Thiếu: ' + diff.toLocaleString('vi-VN') + ' đ</span>';
+                                preview.innerHTML = `<span class="badge bg-danger">${SHIFT_I18N.short}${diff.toLocaleString('vi-VN')} đ</span>`;
                             }
                         }
                         input.addEventListener('input', updateDiff);
@@ -177,25 +181,25 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="alert alert-light border">
                         <div class="row">
                             <div class="col-md-4">
-                                <div class="small text-muted">Thực kiểm</div>
+                                <div class="small text-muted"><?= te('shifts.col_actual_cash') ?></div>
                                 <div class="fw-bold"><?= format_vnd($shift['actual_cash']) ?></div>
                             </div>
                             <div class="col-md-4">
-                                <div class="small text-muted">Chênh lệch</div>
+                                <div class="small text-muted"><?= te('shifts.col_diff') ?></div>
                                 <div class="fw-bold <?= abs((float)$shift['cash_difference']) < 1 ? 'text-success' : 'text-danger' ?>">
                                     <?= format_vnd($shift['cash_difference']) ?>
                                 </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="small text-muted">Chốt lúc</div>
+                                <div class="small text-muted"><?= te('shift_close.closed_at') ?></div>
                                 <div class="fw-bold"><?= date('H:i d/m/Y', strtotime($shift['closed_at'])) ?></div>
                             </div>
                         </div>
                         <?php if (!empty($shift['note'])): ?>
-                            <div class="mt-2 small"><strong>Ghi chú:</strong> <?= e($shift['note']) ?></div>
+                            <div class="mt-2 small"><strong><?= te('common.note') ?>:</strong> <?= e($shift['note']) ?></div>
                         <?php endif; ?>
                     </div>
-                    <a href="/shifts/index.php" class="btn btn-outline-secondary">Quay lại danh sách ca</a>
+                    <a href="/shifts/index.php" class="btn btn-outline-secondary"><?= te('shift_close.back_list') ?></a>
                 <?php endif; ?>
             </div>
         </div>

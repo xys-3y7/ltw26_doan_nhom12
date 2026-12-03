@@ -8,12 +8,12 @@ $pdo = db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
-    $reason = trim($_POST['reason'] ?? 'Kiểm kho định kỳ');
+    $reason = trim($_POST['reason'] ?? t('stocktake.default_reason'));
     $note   = trim($_POST['note'] ?? '');
     $actualMap = $_POST['actual_qty'] ?? [];
 
     if (!is_array($actualMap) || count($actualMap) === 0) {
-        flash_set('danger', 'Không có dữ liệu kiểm kho.');
+        flash_set('danger', t('stocktake.err_empty'));
         redirect('/warehouse/stocktake.php');
     }
 
@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (empty($diffs)) {
             $pdo->rollBack();
-            flash_set('info', 'Không có sản phẩm nào chênh lệch so với tồn hệ thống.');
+            flash_set('info', t('stocktake.no_diff'));
             redirect('/warehouse/stocktake.php');
         }
 
@@ -88,12 +88,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $pdo->commit();
-        flash_set('success', 'Đã lưu phiếu kiểm kho ' . $adjCode . ' và cập nhật tồn kho cho ' . count($diffs) . ' sản phẩm.');
+        flash_set('success', t('stocktake.success', ['code' => $adjCode, 'count' => count($diffs)]));
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        flash_set('danger', 'Lỗi kiểm kho: ' . $e->getMessage());
+        flash_set('danger', t('stocktake.err', ['msg' => $e->getMessage()]));
     }
     redirect('/warehouse/stocktake.php');
 }
@@ -108,32 +108,32 @@ $adjustments = $pdo->query(
      LIMIT 15'
 )->fetchAll();
 
-$pageTitle = 'Kiểm kho & Điều chỉnh tồn';
+$pageTitle = t('stocktake.title');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-        <h4 class="fw-bold mb-0">Kiểm kho &amp; Điều chỉnh tồn</h4>
-        <small class="text-muted">Nhập số lượng thực tế kiểm đếm; hệ thống tự điều chỉnh các mặt hàng có chênh lệch</small>
+        <h4 class="fw-bold mb-0"><?= te('stocktake.title') ?></h4>
+        <small class="text-muted"><?= te('stocktake.subheading') ?></small>
     </div>
 </div>
 
 <div class="row g-3">
     <div class="col-lg-8">
         <div class="card card-stat bg-white">
-            <div class="card-header bg-white fw-bold">Phiếu kiểm kho mới</div>
+            <div class="card-header bg-white fw-bold"><?= te('stocktake.new_heading') ?></div>
             <div class="card-body">
-                <form method="post" onsubmit="return confirm('Xác nhận cập nhật tồn kho theo số lượng thực tế đã nhập?');">
+                <form method="post" onsubmit="return confirm(<?= json_encode(t('stocktake.confirm')) ?>);">
                     <?= csrf_field() ?>
                     <div class="row g-2 mb-3">
                         <div class="col-md-5">
-                            <label class="form-label small fw-semibold">Lý do kiểm kho</label>
-                            <input type="text" name="reason" class="form-control form-control-sm" value="Kiểm kho cuối ngày" required>
+                            <label class="form-label small fw-semibold"><?= te('stocktake.reason') ?></label>
+                            <input type="text" name="reason" class="form-control form-control-sm" value="<?= te('stocktake.default_reason') ?>" required>
                         </div>
                         <div class="col-md-7">
-                            <label class="form-label small fw-semibold">Ghi chú</label>
-                            <input type="text" name="note" class="form-control form-control-sm" placeholder="Ghi chú thêm nếu có hư hỏng, thất thoát...">
+                            <label class="form-label small fw-semibold"><?= te('common.note') ?></label>
+                            <input type="text" name="note" class="form-control form-control-sm" placeholder="<?= te('stocktake.note_placeholder') ?>">
                         </div>
                     </div>
 
@@ -142,9 +142,9 @@ require_once __DIR__ . '/../includes/header.php';
                             <thead class="table-light">
                                 <tr>
                                     <th>SKU</th>
-                                    <th>Sản phẩm</th>
-                                    <th class="text-end">Tồn hệ thống</th>
-                                    <th class="text-end" style="width: 130px;">Tồn thực tế</th>
+                                    <th><?= te('dash.col_product') ?></th>
+                                    <th class="text-end"><?= te('stocktake.col_sys_qty') ?></th>
+                                    <th class="text-end" style="width: 130px;"><?= te('stocktake.col_actual_qty') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -165,7 +165,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
 
                     <button type="submit" class="btn btn-primary mt-3">
-                        <i class="bi bi-clipboard-check"></i> Lưu kết quả kiểm kho
+                        <i class="bi bi-clipboard-check"></i> <?= te('stocktake.submit') ?>
                     </button>
                 </form>
             </div>
@@ -174,20 +174,20 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div class="col-lg-4">
         <div class="card card-stat bg-white">
-            <div class="card-header bg-white fw-bold">Lịch sử kiểm kho</div>
+            <div class="card-header bg-white fw-bold"><?= te('stocktake.history_heading') ?></div>
             <div class="card-body p-0">
                 <table class="table table-hover mb-0 small">
                     <thead class="table-light">
                         <tr>
-                            <th>Mã phiếu</th>
-                            <th>Lý do</th>
-                            <th class="text-end">Số SP lệch</th>
-                            <th>Ngày</th>
+                            <th><?= te('stocktake.col_code') ?></th>
+                            <th><?= te('stocktake.col_reason') ?></th>
+                            <th class="text-end"><?= te('stocktake.col_diff_count') ?></th>
+                            <th><?= te('common.date') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (!$adjustments): ?>
-                        <tr><td colspan="4" class="text-center text-muted py-3">Chưa có phiếu kiểm kho nào.</td></tr>
+                        <tr><td colspan="4" class="text-center text-muted py-3"><?= te('stocktake.empty') ?></td></tr>
                     <?php else: ?>
                         <?php foreach ($adjustments as $a): ?>
                         <tr>

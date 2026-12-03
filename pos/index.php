@@ -16,7 +16,7 @@ $products = $pdo->query(
      ORDER BY p.name ASC'
 )->fetchAll();
 
-$pageTitle = 'Bán hàng tại quầy (POS)';
+$pageTitle = t('pos.title');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -25,11 +25,11 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="col-md-6">
         <div class="card card-stat bg-white text-center p-4">
             <div class="display-4 text-warning mb-2"><i class="bi bi-lock"></i></div>
-            <h4 class="fw-bold">Bạn chưa mở ca bán hàng</h4>
-            <p class="text-muted">Vui lòng chọn quầy và nhập tiền đầu ca để bắt đầu lập hóa đơn.</p>
+            <h4 class="fw-bold"><?= te('pos.no_shift_title') ?></h4>
+            <p class="text-muted"><?= te('pos.no_shift_desc') ?></p>
             <div>
                 <a href="/shifts/open.php" class="btn btn-success px-4">
-                    <i class="bi bi-unlock"></i> Mở ca ngay
+                    <i class="bi bi-unlock"></i> <?= te('pos.open_shift_now') ?>
                 </a>
             </div>
         </div>
@@ -38,7 +38,6 @@ require_once __DIR__ . '/../includes/header.php';
 <?php require_once __DIR__ . '/../includes/footer.php'; exit; endif; ?>
 
 <div class="row g-3">
-    <!-- Cột trái: Quét mã vạch & Danh sách sản phẩm -->
     <div class="col-lg-7">
         <div class="card card-stat bg-white mb-3">
             <div class="card-body">
@@ -47,32 +46,30 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="input-group">
                             <span class="input-group-text bg-primary text-white"><i class="bi bi-upc-scan"></i></span>
                             <input type="text" id="barcodeInput" class="form-control form-control-lg"
-                                   placeholder="Quét mã vạch hoặc gõ tên / mã SKU..." autofocus>
+                                   placeholder="<?= te('pos.search_placeholder') ?>" autofocus>
                         </div>
                     </div>
                     <div class="col-md-5">
                         <select id="categoryFilter" class="form-select form-select-lg">
-                            <option value="0">Tất cả danh mục</option>
+                            <option value="0"><?= te('pos.all_categories') ?></option>
                             <?php foreach ($categories as $cat): ?>
                                 <option value="<?= (int)$cat['id'] ?>"><?= e($cat['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                 </div>
-                <div class="form-text mt-1">Mẹo: Quét mã vạch (hoặc nhập đúng mã vạch rồi nhấn Enter) để thêm nhanh vào giỏ hàng.</div>
+                <div class="form-text mt-1"><?= te('pos.scan_tip') ?></div>
             </div>
         </div>
 
         <div class="row g-2" id="productGrid" style="max-height: 70vh; overflow-y: auto;">
-            <!-- Render bằng JS -->
         </div>
     </div>
 
-    <!-- Cột phải: Giỏ hàng & Thanh toán -->
     <div class="col-lg-5">
         <div class="card card-stat bg-white">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <span class="fw-bold"><i class="bi bi-cart3 text-primary"></i> Hóa đơn hiện tại</span>
+                <span class="fw-bold"><i class="bi bi-cart3 text-primary"></i> <?= te('pos.current_invoice') ?></span>
                 <span class="badge bg-success"><?= e($shift['counter_code']) ?> - <?= e($shift['counter_name']) ?></span>
             </div>
             <div class="card-body p-0">
@@ -80,14 +77,14 @@ require_once __DIR__ . '/../includes/header.php';
                     <table class="table table-sm pos-cart-table mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Sản phẩm</th>
-                                <th class="text-center" style="width: 110px;">SL</th>
-                                <th class="text-end">Thành tiền</th>
+                                <th><?= te('pos.col_product') ?></th>
+                                <th class="text-center" style="width: 110px;"><?= te('pos.col_qty') ?></th>
+                                <th class="text-end"><?= te('pos.col_amount') ?></th>
                                 <th style="width: 36px;"></th>
                             </tr>
                         </thead>
                         <tbody id="cartBody">
-                            <tr><td colspan="4" class="text-center text-muted py-4">Chưa có sản phẩm nào trong giỏ.</td></tr>
+                            <tr><td colspan="4" class="text-center text-muted py-4"><?= te('pos.empty_cart') ?></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -98,46 +95,46 @@ require_once __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="cart_json" id="cartJsonInput">
 
                     <div class="d-flex justify-content-between mb-1 small">
-                        <span>Tạm tính:</span>
+                        <span><?= te('pos.subtotal') ?></span>
                         <span class="fw-semibold" id="subtotalDisplay">0 đ</span>
                     </div>
                     <div class="row g-2 align-items-center mb-2">
-                        <div class="col-6 small">Giảm giá (VNĐ):</div>
+                        <div class="col-6 small"><?= te('pos.discount') ?></div>
                         <div class="col-6">
                             <input type="number" name="discount_amount" id="discountInput" class="form-control form-control-sm text-end" min="0" step="1000" value="0">
                         </div>
                     </div>
                     <div class="d-flex justify-content-between fs-5 fw-bold text-primary border-top pt-2 mb-3">
-                        <span>KHÁCH PHẢI TRẢ:</span>
+                        <span><?= te('pos.grand_total') ?></span>
                         <span id="finalTotalDisplay">0 đ</span>
                     </div>
 
                     <div class="row g-2 mb-2">
                         <div class="col-6">
-                            <label class="form-label small mb-1">Hình thức thanh toán</label>
+                            <label class="form-label small mb-1"><?= te('pos.payment_method') ?></label>
                             <select name="payment_method" id="paymentMethod" class="form-select form-select-sm">
-                                <option value="cash">Tiền mặt</option>
-                                <option value="transfer">Chuyển khoản</option>
-                                <option value="card">Thẻ / QR</option>
+                                <option value="cash"><?= te('payment.cash') ?></option>
+                                <option value="transfer"><?= te('payment.transfer') ?></option>
+                                <option value="card"><?= te('payment.card') ?></option>
                             </select>
                         </div>
                         <div class="col-6" id="receivedGroup">
-                            <label class="form-label small mb-1">Tiền khách đưa</label>
+                            <label class="form-label small mb-1"><?= te('pos.amount_received') ?></label>
                             <input type="number" name="amount_received" id="amountReceived" class="form-control form-control-sm text-end" min="0" step="1000" value="0">
                         </div>
                     </div>
 
                     <div class="d-flex justify-content-between small mb-3" id="changeRow">
-                        <span>Tiền thối lại:</span>
+                        <span><?= te('pos.change') ?></span>
                         <span class="fw-bold text-success" id="changeDisplay">0 đ</span>
                     </div>
 
                     <div class="d-flex gap-2">
                         <button type="button" id="clearCartBtn" class="btn btn-outline-danger w-25">
-                            <i class="bi bi-trash"></i> Xóa
+                            <i class="bi bi-trash"></i> <?= te('pos.clear') ?>
                         </button>
                         <button type="submit" id="payBtn" class="btn btn-primary w-75 fw-bold py-2" disabled>
-                            <i class="bi bi-check2-circle"></i> THANH TOÁN &amp; IN PHIẾU
+                            <i class="bi bi-check2-circle"></i> <?= te('pos.pay_and_print') ?>
                         </button>
                     </div>
                 </form>
@@ -148,6 +145,14 @@ require_once __DIR__ . '/../includes/header.php';
 
 <script>
 const ALL_PRODUCTS = <?= json_encode($products, JSON_UNESCAPED_UNICODE) ?>;
+const POS_I18N = <?= json_encode([
+    'no_products' => t('pos.no_products'),
+    'stock_label' => t('pos.stock_label'),
+    'empty_cart' => t('pos.empty_cart'),
+    'err_exceed_stock' => t('pos.err_exceed_stock'),
+    'err_only_left' => t('pos.err_only_left'),
+    'confirm_clear' => t('pos.confirm_clear'),
+], JSON_UNESCAPED_UNICODE) ?>;
 let cart = [];
 
 const barcodeInput = document.getElementById('barcodeInput');
@@ -178,7 +183,7 @@ function renderProducts() {
     });
 
     if (filtered.length === 0) {
-        productGrid.innerHTML = '<div class="col-12 text-center text-muted py-5">Không tìm thấy sản phẩm phù hợp.</div>';
+        productGrid.innerHTML = `<div class="col-12 text-center text-muted py-5">${POS_I18N.no_products}</div>`;
         return;
     }
 
@@ -189,7 +194,7 @@ function renderProducts() {
             <div class="card pos-product-card h-100 ${out ? 'out-of-stock' : ''}" onclick="${out ? '' : `addToCart(${p.id})`}">
                 <div class="card-body p-2 d-flex flex-column justify-content-between">
                     <div>
-                        <div class="small text-muted">${p.sku} &bull; Tồn: <strong class="${out ? 'text-danger' : 'text-dark'}">${p.stock_qty}</strong> ${p.unit}</div>
+                        <div class="small text-muted">${p.sku} &bull; ${POS_I18N.stock_label} <strong class="${out ? 'text-danger' : 'text-dark'}">${p.stock_qty}</strong> ${p.unit}</div>
                         <div class="fw-semibold small mt-1">${p.name}</div>
                     </div>
                     <div class="text-primary fw-bold mt-2">${fmtVnd(p.selling_price)}</div>
@@ -206,7 +211,7 @@ function addToCart(productId) {
     const existing = cart.find(c => c.id === product.id);
     if (existing) {
         if (existing.qty + 1 > parseInt(product.stock_qty, 10)) {
-            alert('Vượt quá số lượng tồn kho (' + product.stock_qty + ')!');
+            alert(POS_I18N.err_exceed_stock.replace(':stock', product.stock_qty));
             return;
         }
         existing.qty += 1;
@@ -231,7 +236,7 @@ function updateQty(id, delta) {
     if (nextQty <= 0) {
         cart.splice(idx, 1);
     } else if (nextQty > item.maxStock) {
-        alert('Chỉ còn ' + item.maxStock + ' sản phẩm trong kho!');
+        alert(POS_I18N.err_only_left.replace(':stock', item.maxStock));
         return;
     } else {
         item.qty = nextQty;
@@ -246,7 +251,7 @@ function removeFromCart(id) {
 
 function renderCart() {
     if (cart.length === 0) {
-        cartBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Chưa có sản phẩm nào trong giỏ.</td></tr>';
+        cartBody.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-4">${POS_I18N.empty_cart}</td></tr>`;
         payBtn.disabled = true;
     } else {
         cartBody.innerHTML = cart.map(item => `
@@ -290,7 +295,6 @@ function recalcTotals() {
         receivedGroup.style.display = '';
         changeRow.style.display = '';
         if (parseFloat(amountReceived.value || 0) < finalTotal && cart.length > 0) {
-            // gợi ý tiền khách đưa bằng tổng tiền nếu đang = 0
             if (parseFloat(amountReceived.value || 0) === 0) {
                 amountReceived.value = finalTotal;
             }
@@ -310,7 +314,6 @@ discountInput.addEventListener('input', recalcTotals);
 amountReceived.addEventListener('input', recalcTotals);
 paymentMethod.addEventListener('change', recalcTotals);
 
-// Hỗ trợ máy quét mã vạch: nhấn Enter sẽ tìm chính xác barcode/SKU và thêm vào giỏ
 barcodeInput.addEventListener('keydown', function(e) {
     if (e.key === 'Enter') {
         e.preventDefault();
@@ -326,7 +329,7 @@ barcodeInput.addEventListener('keydown', function(e) {
 });
 
 document.getElementById('clearCartBtn').addEventListener('click', function() {
-    if (cart.length > 0 && confirm('Xóa toàn bộ giỏ hàng?')) {
+    if (cart.length > 0 && confirm(POS_I18N.confirm_clear)) {
         cart = [];
         amountReceived.value = 0;
         discountInput.value = 0;

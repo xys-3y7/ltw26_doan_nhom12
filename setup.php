@@ -31,13 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $importSeed = isset($_POST['import_seed']);
 
     try {
-        // Kết nối MySQL chưa chọn DB để tạo DB nếu chưa có
         $dsn = sprintf('mysql:host=%s;port=%s;charset=utf8mb4', $host, $port);
         $pdo = new PDO($dsn, $user, $pass, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         ]);
 
-        // Lưu config/db_local.php
         $export = "<?php\nreturn " . var_export([
             'host'   => $host,
             'port'   => $port,
@@ -51,7 +49,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $schemaSql = file_get_contents(__DIR__ . '/database/schema.sql');
             $seedSql   = file_get_contents(__DIR__ . '/database/seed.sql');
 
-            // Thay tên DB mặc định nếu người dùng đổi dbname
             if ($dbname !== 'hsv_pos') {
                 $schemaSql = str_replace('`hsv_pos`', '`' . str_replace('`', '', $dbname) . '`', $schemaSql);
                 $seedSql   = str_replace('`hsv_pos`', '`' . str_replace('`', '', $dbname) . '`', $seedSql);
@@ -59,24 +56,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->exec($schemaSql);
             $pdo->exec($seedSql);
-            $success = 'Kết nối thành công, đã lưu cấu hình và khởi tạo dữ liệu mẫu! Bạn có thể đăng nhập ngay.';
+            $success = t('setup.success_seed');
         } else {
             $pdo->exec('USE `' . str_replace('`', '', $dbname) . '`');
-            $success = 'Kết nối CSDL thành công và đã lưu vào config/db_local.php!';
+            $success = t('setup.success_conn');
         }
 
         $current = compact('host', 'port', 'dbname', 'user', 'pass');
     } catch (Throwable $e) {
-        $error = 'Lỗi kết nối / cài đặt MySQL: ' . $e->getMessage();
+        $error = t('setup.err', ['msg' => $e->getMessage()]);
     }
 }
+
+$activeLang = current_lang();
+$allLangs = supported_langs();
 ?>
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="<?= e($activeLang) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cấu hình CSDL - HSV POS</title>
+    <title><?= te('setup.title') ?> - <?= te('brand.name') ?></title>
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=1">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -85,10 +85,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-md-6 col-lg-5">
+            <div class="d-flex justify-content-end mb-2">
+                <div class="btn-group btn-group-sm shadow-sm" role="group" aria-label="<?= te('common.language') ?>">
+                    <?php foreach ($allLangs as $code => $meta): ?>
+                        <a href="<?= e(lang_switch_url($code)) ?>"
+                           class="btn <?= $code === $activeLang ? 'btn-primary' : 'btn-white bg-white border' ?>"
+                           title="<?= e($meta['label']) ?>">
+                            <?= e($meta['short']) ?>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
             <div class="card shadow-sm border-0 rounded-4">
                 <div class="card-body p-4">
-                    <h4 class="fw-bold mb-1"><i class="bi bi-database-gear text-primary"></i> Cấu hình &amp; Cài đặt MySQL</h4>
-                    <p class="text-muted small mb-3">Nhập thông tin tài khoản MySQL trên máy của bạn để kết nối và tạo database.</p>
+                    <h4 class="fw-bold mb-1"><i class="bi bi-database-gear text-primary"></i> <?= te('setup.heading') ?></h4>
+                    <p class="text-muted small mb-3"><?= te('setup.subheading') ?></p>
 
                     <?php if ($error): ?>
                         <div class="alert alert-danger small py-2"><?= e($error) ?></div>
@@ -97,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="alert alert-success small py-2">
                             <?= e($success) ?>
                             <div class="mt-2">
-                                <a href="/login.php" class="btn btn-sm btn-primary">Đi tới trang Đăng nhập</a>
+                                <a href="/login.php" class="btn btn-sm btn-primary"><?= te('setup.go_login') ?></a>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -106,36 +117,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <?= csrf_field() ?>
                         <div class="row g-2 mb-2">
                             <div class="col-8">
-                                <label class="form-label small fw-semibold">Host</label>
+                                <label class="form-label small fw-semibold"><?= te('setup.host') ?></label>
                                 <input type="text" name="host" class="form-control form-control-sm" value="<?= e($current['host']) ?>" required>
                             </div>
                             <div class="col-4">
-                                <label class="form-label small fw-semibold">Port</label>
+                                <label class="form-label small fw-semibold"><?= te('setup.port') ?></label>
                                 <input type="text" name="port" class="form-control form-control-sm" value="<?= e($current['port']) ?>" required>
                             </div>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label small fw-semibold">Tên Database</label>
+                            <label class="form-label small fw-semibold"><?= te('setup.dbname') ?></label>
                             <input type="text" name="dbname" class="form-control form-control-sm" value="<?= e($current['dbname']) ?>" required>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label small fw-semibold">MySQL Username</label>
+                            <label class="form-label small fw-semibold"><?= te('setup.user') ?></label>
                             <input type="text" name="user" class="form-control form-control-sm" value="<?= e($current['user']) ?>" required>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold">MySQL Password</label>
-                            <input type="password" name="pass" class="form-control form-control-sm" value="<?= e($current['pass']) ?>" placeholder="Để trống nếu không có mật khẩu">
+                            <label class="form-label small fw-semibold"><?= te('setup.pass') ?></label>
+                            <input type="password" name="pass" class="form-control form-control-sm" value="<?= e($current['pass']) ?>" placeholder="<?= te('setup.pass_placeholder') ?>">
                         </div>
                         <div class="form-check mb-3">
                             <input class="form-check-input" type="checkbox" name="import_seed" id="importSeed" checked>
                             <label class="form-check-label small" for="importSeed">
-                                Tự động tạo bảng &amp; nạp dữ liệu mẫu (<code>schema.sql</code> + <code>seed.sql</code>)
+                                <?= te('setup.import_seed') ?>
                             </label>
                         </div>
                         <div class="d-flex justify-content-between">
-                            <a href="/login.php" class="btn btn-outline-secondary btn-sm">Quay lại Đăng nhập</a>
+                            <a href="/login.php" class="btn btn-outline-secondary btn-sm"><?= te('setup.back_login') ?></a>
                             <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">
-                                <i class="bi bi-check-circle"></i> Lưu &amp; Cài đặt
+                                <i class="bi bi-check-circle"></i> <?= te('setup.submit') ?>
                             </button>
                         </div>
                     </form>

@@ -7,7 +7,6 @@ $user = require_role(['admin', 'cashier']);
 $pdo = db();
 $activeShift = get_open_shift_for_user($user['id']);
 
-// Lấy danh sách ca (Admin xem tất cả, thu ngân xem của mình + các ca đang mở)
 if ($user['role'] === 'admin') {
     $shifts = $pdo->query(
         'SELECT s.*, c.code AS counter_code, c.name AS counter_name, u.full_name AS cashier_name,
@@ -37,23 +36,23 @@ if ($user['role'] === 'admin') {
     $shifts = $stmt->fetchAll();
 }
 
-$pageTitle = 'Quản lý ca & Đối soát tiền';
+$pageTitle = t('shifts.title');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-        <h4 class="fw-bold mb-0">Ca làm việc &amp; Đối soát tiền</h4>
-        <small class="text-muted">Mở ca theo quầy, theo dõi doanh thu ca và chốt ca đối soát tiền mặt</small>
+        <h4 class="fw-bold mb-0"><?= te('shifts.heading') ?></h4>
+        <small class="text-muted"><?= te('shifts.subheading') ?></small>
     </div>
     <div>
         <?php if ($activeShift): ?>
-            <a href="/pos/index.php" class="btn btn-primary me-1"><i class="bi bi-upc-scan"></i> Bán hàng</a>
+            <a href="/pos/index.php" class="btn btn-primary me-1"><i class="bi bi-upc-scan"></i> <?= te('shifts.btn_sell') ?></a>
             <a href="/shifts/close.php?id=<?= (int)$activeShift['id'] ?>" class="btn btn-warning">
-                <i class="bi bi-lock"></i> Chốt ca hiện tại (<?= e($activeShift['counter_code']) ?>)
+                <i class="bi bi-lock"></i> <?= te('shifts.btn_close_current', ['code' => $activeShift['counter_code']]) ?>
             </a>
         <?php else: ?>
-            <a href="/shifts/open.php" class="btn btn-success"><i class="bi bi-unlock"></i> Mở ca mới</a>
+            <a href="/shifts/open.php" class="btn btn-success"><i class="bi bi-unlock"></i> <?= te('shifts.btn_open_new') ?></a>
         <?php endif; ?>
     </div>
 </div>
@@ -65,21 +64,21 @@ require_once __DIR__ . '/../includes/header.php';
                 <thead class="table-light">
                     <tr>
                         <th>#</th>
-                        <th>Quầy</th>
-                        <th>Thu ngân</th>
-                        <th>Mở ca - Chốt ca</th>
-                        <th class="text-end">Tiền đầu ca</th>
-                        <th class="text-end">Doanh thu (HĐ)</th>
-                        <th class="text-end">Tiền mặt lý thuyết</th>
-                        <th class="text-end">Thực kiểm</th>
-                        <th class="text-end">Chênh lệch</th>
-                        <th>Trạng thái</th>
-                        <th class="text-end">Thao tác</th>
+                        <th><?= te('dash.col_counter') ?></th>
+                        <th><?= te('dash.col_cashier') ?></th>
+                        <th><?= te('shifts.col_open_close') ?></th>
+                        <th class="text-end"><?= te('shifts.col_opening_cash') ?></th>
+                        <th class="text-end"><?= te('shifts.col_sales') ?></th>
+                        <th class="text-end"><?= te('shifts.col_expected_cash') ?></th>
+                        <th class="text-end"><?= te('shifts.col_actual_cash') ?></th>
+                        <th class="text-end"><?= te('shifts.col_diff') ?></th>
+                        <th><?= te('common.status') ?></th>
+                        <th class="text-end"><?= te('common.actions') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php if (!$shifts): ?>
-                    <tr><td colspan="11" class="text-center text-muted py-4">Chưa có dữ liệu ca làm việc.</td></tr>
+                    <tr><td colspan="11" class="text-center text-muted py-4"><?= te('shifts.no_data') ?></td></tr>
                 <?php else: ?>
                     <?php foreach ($shifts as $s): ?>
                     <?php
@@ -93,15 +92,15 @@ require_once __DIR__ . '/../includes/header.php';
                         <td><span class="badge bg-secondary"><?= e($s['counter_code']) ?></span> <?= e($s['counter_name']) ?></td>
                         <td><?= e($s['cashier_name']) ?></td>
                         <td>
-                            <div>Mở: <?= date('H:i d/m/Y', strtotime($s['opened_at'])) ?></div>
+                            <div><?= te('shifts.opened_prefix') ?> <?= date('H:i d/m/Y', strtotime($s['opened_at'])) ?></div>
                             <?php if ($s['closed_at']): ?>
-                                <div class="text-muted">Chốt: <?= date('H:i d/m/Y', strtotime($s['closed_at'])) ?></div>
+                                <div class="text-muted"><?= te('shifts.closed_prefix') ?> <?= date('H:i d/m/Y', strtotime($s['closed_at'])) ?></div>
                             <?php endif; ?>
                         </td>
                         <td class="text-end"><?= format_vnd($s['opening_cash']) ?></td>
                         <td class="text-end">
                             <div class="fw-semibold"><?= format_vnd($s['total_sales']) ?></div>
-                            <div class="text-muted"><?= (int)$s['invoice_count'] ?> HĐ</div>
+                            <div class="text-muted"><?= (int)$s['invoice_count'] ?> <?= te('shifts.inv_short') ?></div>
                         </td>
                         <td class="text-end fw-semibold"><?= format_vnd($expectedCash) ?></td>
                         <td class="text-end">
@@ -111,25 +110,25 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php if ($diff === null): ?>
                                 <span class="text-muted">—</span>
                             <?php elseif (abs($diff) < 1): ?>
-                                <span class="badge bg-success">Khớp (0 đ)</span>
+                                <span class="badge bg-success"><?= te('shifts.diff_match') ?></span>
                             <?php elseif ($diff > 0): ?>
-                                <span class="badge bg-info text-dark">Thừa +<?= format_vnd($diff) ?></span>
+                                <span class="badge bg-info text-dark"><?= te('shifts.diff_over', ['amount' => format_vnd($diff)]) ?></span>
                             <?php else: ?>
-                                <span class="badge bg-danger">Thiếu <?= format_vnd($diff) ?></span>
+                                <span class="badge bg-danger"><?= te('shifts.diff_short', ['amount' => format_vnd($diff)]) ?></span>
                             <?php endif; ?>
                         </td>
                         <td>
                             <?php if ($s['status'] === 'open'): ?>
-                                <span class="badge bg-success">Đang mở</span>
+                                <span class="badge bg-success"><?= te('shifts.status_open') ?></span>
                             <?php else: ?>
-                                <span class="badge bg-secondary">Đã chốt</span>
+                                <span class="badge bg-secondary"><?= te('shifts.status_closed') ?></span>
                             <?php endif; ?>
                         </td>
                         <td class="text-end">
                             <?php if ($s['status'] === 'open' && ($user['role'] === 'admin' || (int)$s['cashier_id'] === $user['id'])): ?>
-                                <a href="/shifts/close.php?id=<?= (int)$s['id'] ?>" class="btn btn-sm btn-warning">Chốt ca</a>
+                                <a href="/shifts/close.php?id=<?= (int)$s['id'] ?>" class="btn btn-sm btn-warning"><?= te('shifts.btn_close') ?></a>
                             <?php else: ?>
-                                <a href="/shifts/close.php?id=<?= (int)$s['id'] ?>" class="btn btn-sm btn-outline-secondary">Chi tiết</a>
+                                <a href="/shifts/close.php?id=<?= (int)$s['id'] ?>" class="btn btn-sm btn-outline-secondary"><?= te('common.details') ?></a>
                             <?php endif; ?>
                         </td>
                     </tr>

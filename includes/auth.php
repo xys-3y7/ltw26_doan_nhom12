@@ -13,7 +13,7 @@ function require_login(): array
 {
     $user = current_user();
     if (!$user) {
-        flash_set('warning', 'Vui lòng đăng nhập để tiếp tục.');
+        flash_set('warning', t('auth.login_required'));
         redirect('/login.php');
     }
     return $user;
@@ -24,7 +24,7 @@ function require_role(array $allowedRoles): array
     $user = require_login();
     if (!in_array($user['role'], $allowedRoles, true)) {
         http_response_code(403);
-        die('Bạn không có quyền truy cập chức năng này.');
+        die(t('auth.forbidden'));
     }
     return $user;
 }

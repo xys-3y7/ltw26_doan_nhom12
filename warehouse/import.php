@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $items = json_decode($_POST['items_json'] ?? '[]', true);
 
     if (!is_array($items) || count($items) === 0) {
-        flash_set('danger', 'Vui lòng chọn ít nhất 1 sản phẩm để nhập kho.');
+        flash_set('danger', t('import.err_empty'));
         redirect('/warehouse/import.php');
     }
 
@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lockProd->execute([$pid]);
             $prod = $lockProd->fetch();
             if (!$prod) {
-                throw new RuntimeException('Sản phẩm không tồn tại.');
+                throw new RuntimeException(t('import.err_not_found'));
             }
 
             $oldQty = (int)$prod['stock_qty'];
@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (empty($resolved)) {
-            throw new RuntimeException('Không có dòng nhập hợp lệ.');
+            throw new RuntimeException(t('import.err_no_lines'));
         }
 
         $insRec = $pdo->prepare(
@@ -93,12 +93,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $pdo->commit();
-        flash_set('success', 'Nhập kho thành công phiếu ' . $receiptCode . ' — đã cập nhật tồn kho & giá vốn bình quân.');
+        flash_set('success', t('import.success', ['code' => $receiptCode]));
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        flash_set('danger', 'Lỗi nhập kho: ' . $e->getMessage());
+        flash_set('danger', t('import.err', ['msg' => $e->getMessage()]));
     }
     redirect('/warehouse/import.php');
 }
@@ -114,25 +114,25 @@ $receipts  = $pdo->query(
      LIMIT 20'
 )->fetchAll();
 
-$pageTitle = 'Nhập kho từ nhà cung cấp';
+$pageTitle = t('import.title');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-        <h4 class="fw-bold mb-0">Nhập kho từ nhà cung cấp</h4>
-        <small class="text-muted">Hệ thống tự động tính lại <strong>Giá vốn bình quân gia quyền</strong> sau mỗi lần nhập</small>
+        <h4 class="fw-bold mb-0"><?= te('import.title') ?></h4>
+        <small class="text-muted"><?= te('import.subheading') ?></small>
     </div>
 </div>
 
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card card-stat bg-white">
-            <div class="card-header bg-white fw-bold">Lập phiếu nhập kho</div>
+            <div class="card-header bg-white fw-bold"><?= te('import.form_heading') ?></div>
             <div class="card-body">
                 <div class="row g-2 mb-3">
                     <div class="col-md-5">
-                        <label class="form-label small fw-semibold">Chọn sản phẩm</label>
+                        <label class="form-label small fw-semibold"><?= te('import.select_product') ?></label>
                         <select id="prodSelect" class="form-select form-select-sm">
                             <?php foreach ($products as $p): ?>
                                 <option value="<?= (int)$p['id'] ?>"
@@ -140,22 +140,22 @@ require_once __DIR__ . '/../includes/header.php';
                                         data-unit="<?= e($p['unit']) ?>"
                                         data-avg="<?= (float)$p['avg_cost'] ?>"
                                         data-stock="<?= (int)$p['stock_qty'] ?>">
-                                    [<?= e($p['sku']) ?>] <?= e($p['name']) ?> (Tồn: <?= (int)$p['stock_qty'] ?>)
+                                    [<?= e($p['sku']) ?>] <?= e($p['name']) ?> (<?= te('pos.stock_label') ?> <?= (int)$p['stock_qty'] ?>)
                                 </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label small fw-semibold">SL nhập</label>
+                        <label class="form-label small fw-semibold"><?= te('import.qty') ?></label>
                         <input type="number" id="qtyInput" class="form-control form-control-sm" min="1" value="10">
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label small fw-semibold">Đơn giá nhập</label>
+                        <label class="form-label small fw-semibold"><?= te('import.unit_price') ?></label>
                         <input type="number" id="priceInput" class="form-control form-control-sm" min="0" step="100" value="0">
                     </div>
                     <div class="col-md-2 d-flex align-items-end">
                         <button type="button" id="addRowBtn" class="btn btn-sm btn-success w-100">
-                            <i class="bi bi-plus-lg"></i> Thêm
+                            <i class="bi bi-plus-lg"></i> <?= te('common.add') ?>
                         </button>
                     </div>
                 </div>
@@ -167,20 +167,20 @@ require_once __DIR__ . '/../includes/header.php';
                     <table class="table table-sm table-bordered mb-3 small">
                         <thead class="table-light">
                             <tr>
-                                <th>Sản phẩm</th>
-                                <th class="text-end">SL nhập</th>
-                                <th class="text-end">Giá nhập</th>
-                                <th class="text-end">Giá vốn BQ mới (dự kiến)</th>
-                                <th class="text-end">Thành tiền</th>
+                                <th><?= te('dash.col_product') ?></th>
+                                <th class="text-end"><?= te('import.qty') ?></th>
+                                <th class="text-end"><?= te('import.col_import_price') ?></th>
+                                <th class="text-end"><?= te('import.col_new_avg') ?></th>
+                                <th class="text-end"><?= te('pos.col_amount') ?></th>
                                 <th></th>
                             </tr>
                         </thead>
                         <tbody id="importRows">
-                            <tr><td colspan="6" class="text-center text-muted py-3">Chưa có dòng hàng nào.</td></tr>
+                            <tr><td colspan="6" class="text-center text-muted py-3"><?= te('import.no_lines') ?></td></tr>
                         </tbody>
                         <tfoot>
                             <tr class="table-light fw-bold">
-                                <td colspan="4" class="text-end">Tổng tiền phiếu nhập:</td>
+                                <td colspan="4" class="text-end"><?= te('import.total_amount') ?></td>
                                 <td class="text-end text-primary" id="totalImportDisplay">0 đ</td>
                                 <td></td>
                             </tr>
@@ -189,22 +189,22 @@ require_once __DIR__ . '/../includes/header.php';
 
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Nhà cung cấp</label>
+                            <label class="form-label small fw-semibold"><?= te('import.supplier') ?></label>
                             <select name="supplier_id" class="form-select form-select-sm">
-                                <option value="0">-- Nhập lẻ / Không chọn --</option>
+                                <option value="0"><?= te('import.supplier_none') ?></option>
                                 <?php foreach ($suppliers as $s): ?>
                                     <option value="<?= (int)$s['id'] ?>"><?= e($s['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Ghi chú</label>
-                            <input type="text" name="note" class="form-control form-control-sm" placeholder="Số hóa đơn NCC, ghi chú...">
+                            <label class="form-label small fw-semibold"><?= te('common.note') ?></label>
+                            <input type="text" name="note" class="form-control form-control-sm" placeholder="<?= te('import.note_placeholder') ?>">
                         </div>
                     </div>
 
                     <button type="submit" id="submitImportBtn" class="btn btn-primary w-100 fw-semibold" disabled>
-                        <i class="bi bi-box-arrow-in-down"></i> Xác nhận nhập kho
+                        <i class="bi bi-box-arrow-in-down"></i> <?= te('import.submit') ?>
                     </button>
                 </form>
             </div>
@@ -213,26 +213,26 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div class="col-lg-5">
         <div class="card card-stat bg-white">
-            <div class="card-header bg-white fw-bold">Phiếu nhập gần đây</div>
+            <div class="card-header bg-white fw-bold"><?= te('import.recent_heading') ?></div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover mb-0 small">
                         <thead class="table-light">
                             <tr>
-                                <th>Mã phiếu</th>
-                                <th>Nhà cung cấp</th>
-                                <th class="text-end">Tổng tiền</th>
-                                <th>Ngày</th>
+                                <th><?= te('import.col_receipt_code') ?></th>
+                                <th><?= te('import.supplier') ?></th>
+                                <th class="text-end"><?= te('common.total') ?></th>
+                                <th><?= te('common.date') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                         <?php if (!$receipts): ?>
-                            <tr><td colspan="4" class="text-center text-muted py-3">Chưa có phiếu nhập nào.</td></tr>
+                            <tr><td colspan="4" class="text-center text-muted py-3"><?= te('import.no_receipts') ?></td></tr>
                         <?php else: ?>
                             <?php foreach ($receipts as $r): ?>
                             <tr>
                                 <td class="fw-semibold"><?= e($r['receipt_code']) ?></td>
-                                <td><?= e($r['supplier_name'] ?? 'Nhập lẻ') ?></td>
+                                <td><?= e($r['supplier_name'] ?? t('import.supplier_retail')) ?></td>
                                 <td class="text-end fw-semibold"><?= format_vnd($r['total_amount']) ?></td>
                                 <td><?= date('H:i d/m', strtotime($r['created_at'])) ?></td>
                             </tr>
@@ -247,6 +247,10 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <script>
+const IMPORT_I18N = <?= json_encode([
+    'qty_gt0' => t('import.js_qty_gt0'),
+    'no_lines' => t('import.no_lines'),
+], JSON_UNESCAPED_UNICODE) ?>;
 const prodSelect = document.getElementById('prodSelect');
 const qtyInput = document.getElementById('qtyInput');
 const priceInput = document.getElementById('priceInput');
@@ -269,7 +273,7 @@ document.getElementById('addRowBtn').addEventListener('click', function() {
     const pid = parseInt(opt.value, 10);
     const qty = parseInt(qtyInput.value || 0, 10);
     const price = parseFloat(priceInput.value || 0);
-    if (qty <= 0) { alert('Số lượng nhập phải > 0'); return; }
+    if (qty <= 0) { alert(IMPORT_I18N.qty_gt0); return; }
 
     const oldStock = parseInt(opt.dataset.stock || 0, 10);
     const oldAvg = parseFloat(opt.dataset.avg || 0);
@@ -299,7 +303,7 @@ function removeLine(idx) {
 
 function renderLines() {
     if (lines.length === 0) {
-        importRows.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Chưa có dòng hàng nào.</td></tr>';
+        importRows.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">${IMPORT_I18N.no_lines}</td></tr>`;
         document.getElementById('totalImportDisplay').textContent = '0 đ';
         document.getElementById('itemsJson').value = '[]';
         submitBtn.disabled = true;

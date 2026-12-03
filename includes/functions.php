@@ -5,6 +5,9 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once __DIR__ . '/lang.php';
+lang_init();
+
 function e(?string $value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -51,16 +54,16 @@ function csrf_verify(): void
     $token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
     if (!is_string($token) || empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
         http_response_code(403);
-        die('Phiên làm việc không hợp lệ (CSRF). Vui lòng tải lại trang.');
+        die(t('common.csrf_error'));
     }
 }
 
 function role_label(string $role): string
 {
     return match ($role) {
-        'admin'     => 'Quản lý',
-        'cashier'   => 'Thu ngân',
-        'warehouse' => 'Thủ kho',
+        'admin'     => t('role.admin'),
+        'cashier'   => t('role.cashier'),
+        'warehouse' => t('role.warehouse'),
         default     => $role,
     };
 }
@@ -68,9 +71,9 @@ function role_label(string $role): string
 function payment_label(string $method): string
 {
     return match ($method) {
-        'cash'     => 'Tiền mặt',
-        'transfer' => 'Chuyển khoản',
-        'card'     => 'Thẻ / QR',
+        'cash'     => t('payment.cash'),
+        'transfer' => t('payment.transfer'),
+        'card'     => t('payment.card'),
         default    => $method,
     };
 }

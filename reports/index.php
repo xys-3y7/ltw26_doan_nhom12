@@ -8,7 +8,6 @@ $pdo = db();
 $from = $_GET['from'] ?? date('Y-m-d', strtotime('-6 days'));
 $to   = $_GET['to'] ?? date('Y-m-d');
 
-// 1. Tổng quan kỳ báo cáo
 $sumStmt = $pdo->prepare(
     'SELECT
         COUNT(*) AS invoice_count,
@@ -22,7 +21,6 @@ $sum = $sumStmt->fetch();
 $grossProfit = (float)$sum['revenue'] - (float)$sum['cost'];
 $margin = (float)$sum['revenue'] > 0 ? ($grossProfit / (float)$sum['revenue']) * 100 : 0;
 
-// 2. Doanh thu & Lãi gộp theo ngày
 $dailyStmt = $pdo->prepare(
     'SELECT
         DATE(created_at) AS sale_date,
@@ -38,7 +36,6 @@ $dailyStmt = $pdo->prepare(
 $dailyStmt->execute([$from, $to]);
 $dailyRows = $dailyStmt->fetchAll();
 
-// 3. Doanh thu & Lãi gộp theo ca
 $shiftStmt = $pdo->prepare(
     'SELECT
         s.id, s.opened_at, s.closed_at, s.status, s.cash_difference,
@@ -59,7 +56,6 @@ $shiftStmt = $pdo->prepare(
 $shiftStmt->execute([$from, $to]);
 $shiftRows = $shiftStmt->fetchAll();
 
-// 4. Top sản phẩm bán chạy
 $topStmt = $pdo->prepare(
     'SELECT
         p.sku, p.name, p.unit,
@@ -78,51 +74,51 @@ $topStmt = $pdo->prepare(
 $topStmt->execute([$from, $to]);
 $topProducts = $topStmt->fetchAll();
 
-$pageTitle = 'Báo cáo Doanh thu & Lãi gộp';
+$pageTitle = t('rep.title');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-        <h4 class="fw-bold mb-0">Báo cáo Doanh thu &amp; Lãi gộp</h4>
-        <small class="text-muted">Phân tích theo ngày, theo ca làm việc và mặt hàng bán chạy</small>
+        <h4 class="fw-bold mb-0"><?= te('rep.title') ?></h4>
+        <small class="text-muted"><?= te('rep.subheading') ?></small>
     </div>
     <form method="get" class="d-flex align-items-center gap-2">
-        <label class="small text-muted">Từ:</label>
+        <label class="small text-muted"><?= te('rep.from') ?></label>
         <input type="date" name="from" class="form-control form-control-sm" value="<?= e($from) ?>">
-        <label class="small text-muted">Đến:</label>
+        <label class="small text-muted"><?= te('rep.to') ?></label>
         <input type="date" name="to" class="form-control form-control-sm" value="<?= e($to) ?>">
-        <button type="submit" class="btn btn-sm btn-primary">Xem báo cáo</button>
+        <button type="submit" class="btn btn-sm btn-primary"><?= te('rep.submit') ?></button>
     </form>
 </div>
 
 <div class="row g-3 mb-4">
     <div class="col-md-3">
         <div class="card card-stat bg-white p-3">
-            <div class="text-muted small">Tổng doanh thu</div>
+            <div class="text-muted small"><?= te('rep.total_revenue') ?></div>
             <div class="fs-4 fw-bold text-primary"><?= format_vnd($sum['revenue']) ?></div>
-            <div class="small text-muted"><?= (int)$sum['invoice_count'] ?> hóa đơn</div>
+            <div class="small text-muted"><?= te('dash.invoices_count', ['count' => (int)$sum['invoice_count']]) ?></div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="card card-stat bg-white p-3">
-            <div class="text-muted small">Tổng giá vốn</div>
+            <div class="text-muted small"><?= te('rep.total_cost') ?></div>
             <div class="fs-4 fw-bold text-secondary"><?= format_vnd($sum['cost']) ?></div>
-            <div class="small text-muted">Theo giá vốn bình quân</div>
+            <div class="small text-muted"><?= te('dash.avg_cost_note') ?></div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="card card-stat bg-white p-3">
-            <div class="text-muted small">Tổng lãi gộp</div>
+            <div class="text-muted small"><?= te('rep.total_profit') ?></div>
             <div class="fs-4 fw-bold text-success"><?= format_vnd($grossProfit) ?></div>
-            <div class="small text-muted">Doanh thu - Giá vốn</div>
+            <div class="small text-muted"><?= te('rep.profit_formula') ?></div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="card card-stat bg-white p-3">
-            <div class="text-muted small">Tỷ suất lãi gộp</div>
+            <div class="text-muted small"><?= te('rep.margin') ?></div>
             <div class="fs-4 fw-bold text-info"><?= number_format($margin, 1) ?>%</div>
-            <div class="small text-muted">Trên tổng doanh thu</div>
+            <div class="small text-muted"><?= te('rep.margin_note') ?></div>
         </div>
     </div>
 </div>
@@ -130,20 +126,20 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="row g-3">
     <div class="col-lg-5">
         <div class="card card-stat bg-white h-100">
-            <div class="card-header bg-white fw-bold">Doanh thu &amp; Lãi gộp theo ngày</div>
+            <div class="card-header bg-white fw-bold"><?= te('rep.daily_heading') ?></div>
             <div class="card-body p-0">
                 <table class="table table-hover mb-0 small">
                     <thead class="table-light">
                         <tr>
-                            <th>Ngày</th>
-                            <th class="text-end">HĐ</th>
-                            <th class="text-end">Doanh thu</th>
-                            <th class="text-end">Lãi gộp</th>
+                            <th><?= te('common.date') ?></th>
+                            <th class="text-end"><?= te('rep.col_inv_short') ?></th>
+                            <th class="text-end"><?= te('rep.col_revenue') ?></th>
+                            <th class="text-end"><?= te('rep.col_profit') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (!$dailyRows): ?>
-                        <tr><td colspan="4" class="text-center text-muted py-3">Không có dữ liệu trong khoảng ngày này.</td></tr>
+                        <tr><td colspan="4" class="text-center text-muted py-3"><?= te('rep.no_daily') ?></td></tr>
                     <?php else: ?>
                         <?php foreach ($dailyRows as $r): ?>
                         <tr>
@@ -162,23 +158,23 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div class="col-lg-7">
         <div class="card card-stat bg-white h-100">
-            <div class="card-header bg-white fw-bold">Doanh thu &amp; Lãi gộp theo ca</div>
+            <div class="card-header bg-white fw-bold"><?= te('rep.shift_heading') ?></div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover mb-0 small">
                         <thead class="table-light">
                             <tr>
-                                <th>Ca / Quầy</th>
-                                <th>Thu ngân</th>
-                                <th class="text-end">HĐ</th>
-                                <th class="text-end">Doanh thu</th>
-                                <th class="text-end">Lãi gộp</th>
-                                <th class="text-end">Lệch tiền</th>
+                                <th><?= te('rep.col_shift_counter') ?></th>
+                                <th><?= te('dash.col_cashier') ?></th>
+                                <th class="text-end"><?= te('rep.col_inv_short') ?></th>
+                                <th class="text-end"><?= te('rep.col_revenue') ?></th>
+                                <th class="text-end"><?= te('rep.col_profit') ?></th>
+                                <th class="text-end"><?= te('rep.col_diff') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                         <?php if (!$shiftRows): ?>
-                            <tr><td colspan="6" class="text-center text-muted py-3">Không có ca nào trong khoảng ngày này.</td></tr>
+                            <tr><td colspan="6" class="text-center text-muted py-3"><?= te('rep.no_shifts') ?></td></tr>
                         <?php else: ?>
                             <?php foreach ($shiftRows as $s): ?>
                             <tr>
@@ -191,7 +187,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td class="text-end fw-semibold"><?= format_vnd($s['revenue']) ?></td>
                                 <td class="text-end text-success fw-semibold"><?= format_vnd($s['profit']) ?></td>
                                 <td class="text-end">
-                                    <?= $s['cash_difference'] !== null ? format_vnd($s['cash_difference']) : '<span class="badge bg-success">Mở</span>' ?>
+                                    <?= $s['cash_difference'] !== null ? format_vnd($s['cash_difference']) : '<span class="badge bg-success">' . te('common.open') . '</span>' ?>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
@@ -205,22 +201,22 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div class="col-12">
         <div class="card card-stat bg-white">
-            <div class="card-header bg-white fw-bold">Top sản phẩm bán chạy</div>
+            <div class="card-header bg-white fw-bold"><?= te('rep.top_heading') ?></div>
             <div class="card-body p-0">
                 <table class="table table-hover mb-0 small">
                     <thead class="table-light">
                         <tr>
                             <th>SKU</th>
-                            <th>Sản phẩm</th>
-                            <th class="text-end">SL bán</th>
-                            <th class="text-end">Doanh thu</th>
-                            <th class="text-end">Giá vốn</th>
-                            <th class="text-end">Lãi gộp</th>
+                            <th><?= te('dash.col_product') ?></th>
+                            <th class="text-end"><?= te('rep.col_sold_qty') ?></th>
+                            <th class="text-end"><?= te('rep.col_revenue') ?></th>
+                            <th class="text-end"><?= te('rep.col_cost') ?></th>
+                            <th class="text-end"><?= te('rep.col_profit') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (!$topProducts): ?>
-                        <tr><td colspan="6" class="text-center text-muted py-3">Chưa có dữ liệu bán hàng.</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted py-3"><?= te('rep.no_top') ?></td></tr>
                     <?php else: ?>
                         <?php foreach ($topProducts as $tp): ?>
                         <tr>

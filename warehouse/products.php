@@ -6,7 +6,6 @@ $user = require_role(['admin', 'warehouse']);
 
 $pdo = db();
 
-// Thêm danh mục nhanh
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_category') {
     csrf_verify();
     $catName = trim($_POST['category_name'] ?? '');
@@ -14,15 +13,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_c
         try {
             $stmt = $pdo->prepare('INSERT INTO categories (name) VALUES (?)');
             $stmt->execute([$catName]);
-            flash_set('success', 'Đã thêm danh mục "' . $catName . '".');
+            flash_set('success', t('prod.cat_added', ['name' => $catName]));
         } catch (Throwable $e) {
-            flash_set('danger', 'Danh mục đã tồn tại hoặc lỗi: ' . $e->getMessage());
+            flash_set('danger', t('prod.cat_err', ['msg' => $e->getMessage()]));
         }
     }
     redirect('/warehouse/products.php');
 }
 
-// Thêm hoặc cập nhật sản phẩm
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_product') {
     csrf_verify();
     $id           = (int)($_POST['id'] ?? 0);
@@ -30,13 +28,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     $sku          = trim($_POST['sku'] ?? '');
     $name         = trim($_POST['name'] ?? '');
     $categoryId   = (int)($_POST['category_id'] ?? 0) ?: null;
-    $unit         = trim($_POST['unit'] ?? 'Cái');
+    $unit         = trim($_POST['unit'] ?? t('prod.default_unit'));
     $sellingPrice = max(0, (float)($_POST['selling_price'] ?? 0));
     $minStock     = max(0, (int)($_POST['min_stock'] ?? 5));
     $isActive     = isset($_POST['is_active']) ? 1 : 0;
 
     if ($barcode === '' || $sku === '' || $name === '') {
-        flash_set('danger', 'Vui lòng nhập đầy đủ Mã vạch, Mã SKU và Tên sản phẩm.');
+        flash_set('danger', t('prod.err_required'));
         redirect('/warehouse/products.php');
     }
 
@@ -48,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
                  WHERE id = ?'
             );
             $stmt->execute([$barcode, $sku, $name, $categoryId, $unit, $sellingPrice, $minStock, $isActive, $id]);
-            flash_set('success', 'Đã cập nhật sản phẩm "' . $name . '".');
+            flash_set('success', t('prod.updated', ['name' => $name]));
         } else {
             $avgCost  = max(0, (float)($_POST['avg_cost'] ?? 0));
             $stockQty = max(0, (int)($_POST['stock_qty'] ?? 0));
@@ -57,10 +55,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $stmt->execute([$barcode, $sku, $name, $categoryId, $unit, $sellingPrice, $avgCost, $stockQty, $minStock, $isActive]);
-            flash_set('success', 'Đã thêm sản phẩm mới "' . $name . '".');
+            flash_set('success', t('prod.added', ['name' => $name]));
         }
     } catch (Throwable $e) {
-        flash_set('danger', 'Lỗi lưu sản phẩm (trùng mã vạch/SKU?): ' . $e->getMessage());
+        flash_set('danger', t('prod.save_err', ['msg' => $e->getMessage()]));
     }
     redirect('/warehouse/products.php');
 }
@@ -88,18 +86,18 @@ if (isset($_GET['edit'])) {
     $editProduct = $eStmt->fetch() ?: null;
 }
 
-$pageTitle = 'Danh mục & Sản phẩm';
+$pageTitle = t('prod.title');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-        <h4 class="fw-bold mb-0">Danh mục &amp; Sản phẩm</h4>
-        <small class="text-muted">Quản lý hàng hóa, giá bán và theo dõi giá vốn bình quân</small>
+        <h4 class="fw-bold mb-0"><?= te('prod.title') ?></h4>
+        <small class="text-muted"><?= te('prod.subheading') ?></small>
     </div>
     <form class="d-flex gap-2" method="get">
-        <input type="text" name="q" class="form-control form-control-sm" value="<?= e($q) ?>" placeholder="Tìm mã vạch, SKU, tên...">
-        <button class="btn btn-sm btn-outline-primary" type="submit">Tìm</button>
+        <input type="text" name="q" class="form-control form-control-sm" value="<?= e($q) ?>" placeholder="<?= te('prod.search_placeholder') ?>">
+        <button class="btn btn-sm btn-outline-primary" type="submit"><?= te('common.search') ?></button>
     </form>
 </div>
 
@@ -107,7 +105,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="col-xl-4">
         <div class="card card-stat bg-white mb-3">
             <div class="card-header bg-white fw-bold">
-                <?= $editProduct ? 'Cập nhật sản phẩm #' . (int)$editProduct['id'] : 'Thêm sản phẩm mới' ?>
+                <?= $editProduct ? te('prod.edit_heading', ['id' => (int)$editProduct['id']]) : te('prod.add_heading') ?>
             </div>
             <div class="card-body">
                 <form method="post">
@@ -116,27 +114,27 @@ require_once __DIR__ . '/../includes/header.php';
                     <input type="hidden" name="id" value="<?= (int)($editProduct['id'] ?? 0) ?>">
 
                     <div class="mb-2">
-                        <label class="form-label small fw-semibold">Mã vạch (Barcode) <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-semibold"><?= te('prod.barcode') ?> <span class="text-danger">*</span></label>
                         <input type="text" name="barcode" class="form-control form-control-sm" required value="<?= e($editProduct['barcode'] ?? '') ?>">
                     </div>
                     <div class="row g-2 mb-2">
                         <div class="col-6">
-                            <label class="form-label small fw-semibold">Mã SKU <span class="text-danger">*</span></label>
+                            <label class="form-label small fw-semibold"><?= te('prod.sku') ?> <span class="text-danger">*</span></label>
                             <input type="text" name="sku" class="form-control form-control-sm" required value="<?= e($editProduct['sku'] ?? '') ?>">
                         </div>
                         <div class="col-6">
-                            <label class="form-label small fw-semibold">Đơn vị tính</label>
-                            <input type="text" name="unit" class="form-control form-control-sm" required value="<?= e($editProduct['unit'] ?? 'Cái') ?>">
+                            <label class="form-label small fw-semibold"><?= te('prod.unit') ?></label>
+                            <input type="text" name="unit" class="form-control form-control-sm" required value="<?= e($editProduct['unit'] ?? t('prod.default_unit')) ?>">
                         </div>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-semibold">Tên sản phẩm <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-semibold"><?= te('prod.name') ?> <span class="text-danger">*</span></label>
                         <input type="text" name="name" class="form-control form-control-sm" required value="<?= e($editProduct['name'] ?? '') ?>">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-semibold">Danh mục</label>
+                        <label class="form-label small fw-semibold"><?= te('prod.category') ?></label>
                         <select name="category_id" class="form-select form-select-sm">
-                            <option value="0">-- Chưa phân loại --</option>
+                            <option value="0"><?= te('prod.uncategorized') ?></option>
                             <?php foreach ($categories as $c): ?>
                                 <option value="<?= (int)$c['id'] ?>" <?= ((int)($editProduct['category_id'] ?? 0) === (int)$c['id']) ? 'selected' : '' ?>>
                                     <?= e($c['name']) ?>
@@ -146,36 +144,36 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="row g-2 mb-2">
                         <div class="col-6">
-                            <label class="form-label small fw-semibold">Giá bán (VNĐ)</label>
+                            <label class="form-label small fw-semibold"><?= te('prod.selling_price') ?></label>
                             <input type="number" name="selling_price" class="form-control form-control-sm" min="0" step="500" required value="<?= (float)($editProduct['selling_price'] ?? 0) ?>">
                         </div>
                         <div class="col-6">
-                            <label class="form-label small fw-semibold">Tồn tối thiểu</label>
+                            <label class="form-label small fw-semibold"><?= te('prod.min_stock') ?></label>
                             <input type="number" name="min_stock" class="form-control form-control-sm" min="0" required value="<?= (int)($editProduct['min_stock'] ?? 5) ?>">
                         </div>
                     </div>
                     <?php if (!$editProduct): ?>
                     <div class="row g-2 mb-2">
                         <div class="col-6">
-                            <label class="form-label small fw-semibold">Giá vốn ban đầu</label>
+                            <label class="form-label small fw-semibold"><?= te('prod.init_cost') ?></label>
                             <input type="number" name="avg_cost" class="form-control form-control-sm" min="0" step="100" value="0">
                         </div>
                         <div class="col-6">
-                            <label class="form-label small fw-semibold">Tồn kho ban đầu</label>
+                            <label class="form-label small fw-semibold"><?= te('prod.init_stock') ?></label>
                             <input type="number" name="stock_qty" class="form-control form-control-sm" min="0" value="0">
                         </div>
                     </div>
                     <?php endif; ?>
                     <div class="form-check mb-3">
                         <input class="form-check-input" type="checkbox" name="is_active" id="isActive" <?= (!isset($editProduct) || (int)$editProduct['is_active'] === 1) ? 'checked' : '' ?>>
-                        <label class="form-check-label small" for="isActive">Đang kinh doanh</label>
+                        <label class="form-check-label small" for="isActive"><?= te('prod.is_active') ?></label>
                     </div>
                     <div class="d-flex gap-2">
                         <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
-                            <i class="bi bi-save"></i> <?= $editProduct ? 'Cập nhật' : 'Thêm sản phẩm' ?>
+                            <i class="bi bi-save"></i> <?= $editProduct ? te('prod.btn_update') : te('prod.btn_add') ?>
                         </button>
                         <?php if ($editProduct): ?>
-                            <a href="/warehouse/products.php" class="btn btn-outline-secondary btn-sm">Hủy</a>
+                            <a href="/warehouse/products.php" class="btn btn-outline-secondary btn-sm"><?= te('common.cancel') ?></a>
                         <?php endif; ?>
                     </div>
                 </form>
@@ -183,13 +181,13 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
 
         <div class="card card-stat bg-white">
-            <div class="card-header bg-white fw-bold">Thêm nhanh danh mục</div>
+            <div class="card-header bg-white fw-bold"><?= te('prod.quick_cat') ?></div>
             <div class="card-body">
                 <form method="post" class="d-flex gap-2">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="add_category">
-                    <input type="text" name="category_name" class="form-control form-control-sm" placeholder="Tên danh mục mới..." required>
-                    <button type="submit" class="btn btn-sm btn-outline-success">Thêm</button>
+                    <input type="text" name="category_name" class="form-control form-control-sm" placeholder="<?= te('prod.cat_placeholder') ?>" required>
+                    <button type="submit" class="btn btn-sm btn-outline-success"><?= te('common.add') ?></button>
                 </form>
             </div>
         </div>
@@ -198,8 +196,8 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="col-xl-8">
         <div class="card card-stat bg-white">
             <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
-                <span class="fw-bold">Danh sách sản phẩm</span>
-                <span class="badge bg-primary-subtle text-primary"><?= count($products) ?> mặt hàng</span>
+                <span class="fw-bold"><?= te('prod.list_heading') ?></span>
+                <span class="badge bg-primary-subtle text-primary"><?= te('prod.items_count', ['count' => count($products)]) ?></span>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
@@ -207,18 +205,18 @@ require_once __DIR__ . '/../includes/header.php';
                         <thead class="table-light">
                             <tr>
                                 <th>SKU / Barcode</th>
-                                <th style="min-width: 230px;">Tên sản phẩm</th>
-                                <th>Danh mục</th>
-                                <th class="text-end">Giá vốn BQ</th>
-                                <th class="text-end">Giá bán</th>
-                                <th class="text-end">Tồn kho</th>
-                                <th class="text-center">TT</th>
-                                <th class="text-end">Sửa</th>
+                                <th style="min-width: 230px;"><?= te('prod.name') ?></th>
+                                <th><?= te('prod.category') ?></th>
+                                <th class="text-end"><?= te('prod.col_avg_cost') ?></th>
+                                <th class="text-end"><?= te('prod.col_selling_price') ?></th>
+                                <th class="text-end"><?= te('prod.col_stock') ?></th>
+                                <th class="text-center"><?= te('prod.col_tt') ?></th>
+                                <th class="text-end"><?= te('common.edit') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                         <?php if (!$products): ?>
-                            <tr><td colspan="8" class="text-center text-muted py-4">Không tìm thấy sản phẩm nào.</td></tr>
+                            <tr><td colspan="8" class="text-center text-muted py-4"><?= te('prod.empty') ?></td></tr>
                         <?php else: ?>
                         <?php foreach ($products as $p): ?>
                             <tr>
@@ -245,10 +243,10 @@ require_once __DIR__ . '/../includes/header.php';
                                     <span class="text-muted small"><?= e($p['unit']) ?></span>
                                 </td>
                                 <td class="text-center text-nowrap">
-                                    <?= (int)$p['is_active'] === 1 ? '<span class="badge bg-success-subtle text-success">Bán</span>' : '<span class="badge bg-secondary-subtle text-secondary">Ẩn</span>' ?>
+                                    <?= (int)$p['is_active'] === 1 ? '<span class="badge bg-success-subtle text-success">' . te('prod.status_selling') . '</span>' : '<span class="badge bg-secondary-subtle text-secondary">' . te('prod.status_hidden') . '</span>' ?>
                                 </td>
                                 <td class="text-end text-nowrap">
-                                    <a href="/warehouse/products.php?edit=<?= (int)$p['id'] ?>" class="btn btn-sm btn-outline-primary" title="Chỉnh sửa">
+                                    <a href="/warehouse/products.php?edit=<?= (int)$p['id'] ?>" class="btn btn-sm btn-outline-primary" title="<?= te('prod.edit_tooltip') ?>">
                                         <i class="bi bi-pencil"></i>
                                     </a>
                                 </td>

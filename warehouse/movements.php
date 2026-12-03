@@ -31,18 +31,18 @@ $movements = $stmt->fetchAll();
 
 $products = $pdo->query('SELECT id, sku, name FROM products ORDER BY name ASC')->fetchAll();
 
-$pageTitle = 'Thẻ kho (Lịch sử nhập - xuất - tồn)';
+$pageTitle = t('mov.title');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-        <h4 class="fw-bold mb-0">Thẻ kho (Lịch sử biến động)</h4>
-        <small class="text-muted">Theo dõi chi tiết nhập kho, xuất bán và điều chỉnh kiểm kho</small>
+        <h4 class="fw-bold mb-0"><?= te('mov.heading') ?></h4>
+        <small class="text-muted"><?= te('mov.subheading') ?></small>
     </div>
     <form method="get" class="d-flex gap-2">
         <select name="product_id" class="form-select form-select-sm">
-            <option value="0">Tất cả sản phẩm</option>
+            <option value="0"><?= te('mov.all_products') ?></option>
             <?php foreach ($products as $p): ?>
                 <option value="<?= (int)$p['id'] ?>" <?= $productId === (int)$p['id'] ? 'selected' : '' ?>>
                     [<?= e($p['sku']) ?>] <?= e($p['name']) ?>
@@ -50,13 +50,13 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endforeach; ?>
         </select>
         <select name="type" class="form-select form-select-sm">
-            <option value="">Tất cả loại</option>
-            <option value="import" <?= $type === 'import' ? 'selected' : '' ?>>Nhập kho</option>
-            <option value="sale" <?= $type === 'sale' ? 'selected' : '' ?>>Xuất bán</option>
-            <option value="adjust_in" <?= $type === 'adjust_in' ? 'selected' : '' ?>>Kiểm kho (+)</option>
-            <option value="adjust_out" <?= $type === 'adjust_out' ? 'selected' : '' ?>>Kiểm kho (-)</option>
+            <option value=""><?= te('mov.all_types') ?></option>
+            <option value="import" <?= $type === 'import' ? 'selected' : '' ?>><?= te('mov.type_import') ?></option>
+            <option value="sale" <?= $type === 'sale' ? 'selected' : '' ?>><?= te('mov.type_sale') ?></option>
+            <option value="adjust_in" <?= $type === 'adjust_in' ? 'selected' : '' ?>><?= te('mov.type_adjust_in') ?></option>
+            <option value="adjust_out" <?= $type === 'adjust_out' ? 'selected' : '' ?>><?= te('mov.type_adjust_out') ?></option>
         </select>
-        <button class="btn btn-sm btn-primary" type="submit">Lọc</button>
+        <button class="btn btn-sm btn-primary" type="submit"><?= te('common.filter') ?></button>
     </form>
 </div>
 
@@ -66,29 +66,29 @@ require_once __DIR__ . '/../includes/header.php';
             <table class="table table-hover align-middle mb-0 small">
                 <thead class="table-light">
                     <tr>
-                        <th>Thời gian</th>
-                        <th>Chứng từ</th>
-                        <th>Loại</th>
-                        <th>Sản phẩm</th>
-                        <th class="text-end">Thay đổi</th>
-                        <th class="text-end">Tồn sau GD</th>
-                        <th class="text-end">Đơn giá vốn</th>
-                        <th class="text-end">Giá vốn BQ sau GD</th>
-                        <th>Người thực hiện</th>
+                        <th><?= te('common.time') ?></th>
+                        <th><?= te('mov.col_doc') ?></th>
+                        <th><?= te('mov.col_type') ?></th>
+                        <th><?= te('dash.col_product') ?></th>
+                        <th class="text-end"><?= te('mov.col_change') ?></th>
+                        <th class="text-end"><?= te('mov.col_after') ?></th>
+                        <th class="text-end"><?= te('mov.col_unit_cost') ?></th>
+                        <th class="text-end"><?= te('mov.col_avg_after') ?></th>
+                        <th><?= te('mov.col_user') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php if (!$movements): ?>
-                    <tr><td colspan="9" class="text-center text-muted py-4">Chưa có phát sinh nhập xuất nào.</td></tr>
+                    <tr><td colspan="9" class="text-center text-muted py-4"><?= te('mov.empty') ?></td></tr>
                 <?php else: ?>
                     <?php foreach ($movements as $m): ?>
                     <?php
                         $badge = match ($m['type']) {
-                            'import'     => '<span class="badge bg-success">Nhập kho</span>',
-                            'sale'       => '<span class="badge bg-primary">Xuất bán</span>',
-                            'adjust_in'  => '<span class="badge bg-info text-dark">Kiểm (+)</span>',
-                            'adjust_out' => '<span class="badge bg-warning text-dark">Kiểm (-)</span>',
-                            default      => $m['type'],
+                            'import'     => '<span class="badge bg-success">' . te('mov.type_import') . '</span>',
+                            'sale'       => '<span class="badge bg-primary">' . te('mov.type_sale') . '</span>',
+                            'adjust_in'  => '<span class="badge bg-info text-dark">' . te('mov.badge_adjust_in') . '</span>',
+                            'adjust_out' => '<span class="badge bg-warning text-dark">' . te('mov.badge_adjust_out') . '</span>',
+                            default      => e($m['type']),
                         };
                     ?>
                     <tr>
