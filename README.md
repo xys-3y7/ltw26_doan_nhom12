@@ -50,4 +50,3 @@ Sau đó mở trình duyệt tại `http://localhost:8000/login.php`.
 - **Thu ngân 2**: `thungan2`
 - **Thủ kho**: `thukho`
 
-# ltw26_doan_nhom12
